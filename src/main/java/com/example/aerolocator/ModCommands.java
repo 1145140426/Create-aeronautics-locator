@@ -56,7 +56,9 @@ public final class ModCommands {
                         .executes(ModCommands::navcheck))
                 .then(Commands.literal("probe")
                         .requires(source -> source.hasPermission(2))
-                        .executes(ModCommands::probe)));
+                        .executes(ModCommands::probe))
+                .then(Commands.literal("compat")
+                        .executes(ModCommands::compat)));
     }
 
     private static int give(CommandContext<CommandSourceStack> ctx, String name) throws CommandSyntaxException {
@@ -210,5 +212,14 @@ public final class ModCommands {
                     .withStyle(failed == 0 ? ChatFormatting.GREEN : ChatFormatting.RED), false);
             Aerolocator.LOGGER.info("[selftest] summary: {} passed, {} failed {}", passed, failed, failures);
         }
+    }
+
+    /** 打印兼容性报告：各前置是否安装、版本号、对接层是否真的启用。 */
+    private static int compat(CommandContext<CommandSourceStack> ctx) {
+        for (String line : com.example.aerolocator.compat.CompatReport.lines()) {
+            ctx.getSource().sendSuccess(() -> Component.literal(line), false);
+            Aerolocator.LOGGER.info(line);
+        }
+        return 1;
     }
 }

@@ -15,7 +15,7 @@ import xaero.common.gui.GuiWaypoints;
 @Mixin(GuiWaypoints.class)
 public abstract class GuiWaypointsMixin {
 
-    @Inject(method = "init", at = @At("TAIL"))
+    @Inject(method = "init", at = @At("TAIL"), require = 0)
     private void aerolocator$addGetLocatorButton(CallbackInfo ci) {
         try {
             WaypointLocatorButton.attach((Object) this);

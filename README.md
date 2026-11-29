@@ -67,6 +67,35 @@ A Create-flavoured locator compass for **Create: Aeronautics** navigation tables
 
 All gameplay logic runs on the server; the client only adds tooltips, the editor screen and the goggles overlay. Nothing breaks when the optional mods are missing — those features simply do not appear.
 
+## Version compatibility
+
+1.0.0 is about **tolerating version drift instead of failing on it**. Nothing here has been tested against every release — that is impossible for a one-person AI project — but the integration points are written so a mismatch degrades a feature instead of breaking the game.
+
+| Companion | Tested with | Accepted (declared) range |
+|---|---|---|
+| **Create** | 6.0.10 | 6.0.0 and newer |
+| **Create: Aeronautics** (`simulated`) | 1.3.2 / 1.3.3 | 1.2 and newer |
+| **Sable** | 2.0.6 | 2.0.0 and newer |
+| **Xaero's World Map** | 1.46.0 | 1.38 and newer |
+| **Xaero's Minimap** | 26.5.0 | 23.9 and newer |
+| **NeoForge** | 21.1.228 – 21.1.268 | 21.1.228 and newer |
+| **Minecraft** | 1.21.1 | 1.21.1 |
+
+How drift is absorbed:
+
+* **Create: Aeronautics** — every call into their Navigation Table API is wrapped in guards. If a future version renames a method or changes a signature, the table simply reports *no target* instead of throwing on the server thread. Registration failures are logged once and the rest of the mod keeps working.
+* **Xaero's World Map / Minimap** — the three injections are declared optional (`require = 0`). A map update that renames or moves a method costs you the *Get Locator* entry, nothing else; the game still boots and the locator still works.
+* **Create's Engineer's Goggles** — recognised by a list of known item ids plus a name-based fallback, so a registry rename keeps the HUD warnings alive.
+* **Without any companion mod** — the locator is still fully usable: two states, editor screen, dimension rules, tooltips.
+
+### Diagnosing a mismatch
+
+```
+/aerolocator compat
+```
+
+prints the detected version of every companion mod and whether each integration is actually active (Navigation Table registration, Xaero entries, goggles hints). Paste that output when reporting an incompatibility — it answers most "feature X does not appear" questions immediately.
+
 ## Building from source
 
 1. Install **JDK 21**.

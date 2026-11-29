@@ -88,10 +88,17 @@ public final class SimulatedIntegration {
         if (!isAvailable()) {
             return "simulated 未安装";
         }
-        if (locatorTarget == null) {
-            return "simulated 已安装，但 aerolocator:locator 未注册";
+        String version = "(版本未知)";
+        try {
+            version = ModList.get().getModContainerById(MOD_ID)
+                    .map(c -> c.getModInfo().getVersion().toString()).orElse(version);
+        } catch (Throwable ignored) {
+            // 版本号取不到不影响判断
         }
-        return "simulated 已安装，目标类型 = " + locatorTarget.getKey();
+        if (locatorTarget == null) {
+            return "simulated " + version + " 已安装，但 aerolocator:locator 未注册（API 可能已变化）";
+        }
+        return "simulated " + version + " 已安装，目标类型 = " + locatorTarget.getKey();
     }
 
     /**
@@ -112,7 +119,13 @@ public final class SimulatedIntegration {
                 continue;
             }
             found++;
-            ItemStack held = table.getHeldItem();
+            ItemStack held;
+            try {
+                held = table.getHeldItem();
+            } catch (Throwable t) {
+                lines.add("  table @ " + pos.toShortString() + " 读取物品失败（API 变化）：" + t.getClass().getSimpleName());
+                continue;
+            }
             String type = "none";
             String resolved = "null";
             if (!held.isEmpty()) {

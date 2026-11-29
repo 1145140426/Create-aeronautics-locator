@@ -30,7 +30,7 @@ public abstract class WaypointReaderMixin {
 
     @Inject(
             method = "getRightClickOptions(Lxaero/map/mods/gui/Waypoint;Lxaero/map/gui/IRightClickableElement;)Ljava/util/ArrayList;",
-            at = @At("RETURN"))
+            at = @At("RETURN"), require = 0)
     private void aerolocator$addWaypointLocatorOption(Waypoint waypoint, IRightClickableElement parent,
                                                      CallbackInfoReturnable<ArrayList<RightClickOption>> cir) {
         try {

@@ -25,7 +25,7 @@ import java.util.Optional;
 @Mixin(GuiMap.class)
 public abstract class GuiMapMixin {
 
-    @Inject(method = "getRightClickOptions", at = @At("RETURN"))
+    @Inject(method = "getRightClickOptions", at = @At("RETURN"), require = 0)
     private void aerolocator$addGetLocatorOption(CallbackInfoReturnable<ArrayList<RightClickOption>> cir) {
         try {
             ArrayList<RightClickOption> options = cir.getReturnValue();
