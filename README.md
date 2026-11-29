@@ -44,9 +44,13 @@ A Create-flavoured locator compass for **Create: Aeronautics** navigation tables
 
 ## Screenshots
 
-| Editor | Textures |
+| Editor | Item textures |
 |---|---|
-| ![Editor](docs/locator-ui-preview.png) | ![Textures](docs/locator-textures-preview.png) |
+| ![Editor](docs/screenshots/01-editor.png) | ![Textures](docs/locator-textures-preview.png) |
+
+| Get Locator in the map menu | Get Locator in the waypoint manager |
+|---|---|
+| ![Map menu](docs/screenshots/02-map-menu.png) | ![Waypoint manager](docs/screenshots/03-waypoint-manager.png) |
 
 ## Compatibility
 
