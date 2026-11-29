@@ -1,0 +1,114 @@
+# Aeronautics Locator
+
+A Create-flavoured locator compass for **Create: Aeronautics** navigation tables — save a position, drop the compass on a Navigation Table, and your airship holds the heading.
+
+[中文说明](README.zh-CN.md) · [Building from source](#building-from-source) · [Compatibility](#compatibility)
+
+![Aeronautics Locator](docs/curseforge-icon-400.png)
+
+---
+
+## What it does
+
+|  |  |
+|---|---|
+| **Platform** | NeoForge **1.21.1** (`neo_version >= 21.1.228`) |
+| **Mod id / item** | `aerolocator` / `aerolocator:locator` |
+| **Requires** | Create (recipe + styling). Create: Aeronautics for Navigation Table steering. |
+| **Optional** | Xaero's World Map / Minimap (map menu entries, waypoint picker), Create's Engineer's Goggles (HUD hints) |
+
+### Features
+
+* **Two-state locator**
+  * Unactivated: stacks to 64, dark red needle locked to north.
+  * Activated: stack size 1, bright red needle always pointing at the saved target.
+* **Right-click editor** — name field, X/Z fields (`Tab` inserts your current position into the focused field), dimension picker, waypoint autocomplete when Xaero is installed, confirm / clear buttons. `Shift` + right-click resets a locator back to unactivated.
+* **Navigation Table support** — an activated locator placed on a Create: Aeronautics Navigation Table steers the table toward the saved coordinates and drives redstone output.
+* **Dimension aware** — coordinates are stored together with their dimension:
+  * wrong dimension → needle spins, the Navigation Table emits **no redstone**, and Engineer's Goggles show a red warning above the hotbar;
+  * name-only locator → intentionally invalid: spinning needle, no redstone, goggles warning.
+* **Optional Xaero integration** — *Get Locator* in the world map context menu and in the waypoint submenu, a *Get Locator* button in the waypoint manager (greyed out with a tooltip when you have no spare locator), and waypoint autocomplete that uses Xaero's own colour palette per entry.
+* **Survival friendly** — obtaining a bound locator consumes one unactivated locator; free in Creative.
+
+### Crafting
+
+```
+ . B .
+ B R B      B = Create: Brass Casing
+ . R .      R = Redstone
+```
+
+(Compass shape: brass casing on the four sides, redstone in the centre. Place a locator on a Navigation Table to steer with it.)
+
+## Screenshots
+
+| Editor | Textures |
+|---|---|
+| ![Editor](docs/locator-ui-preview.png) | ![Textures](docs/locator-textures-preview.png) |
+
+## Compatibility
+
+| Mod | Status | Notes |
+|---|---|---|
+| **Create** 6.0.10+ | Recommended | Recipe (Brass Casing), tooltip and GUI styling |
+| **Create: Aeronautics** (`simulated`) 1.3+ | Recommended | Navigation Table steering, redstone output, goggles hints |
+| **Xaero's World Map / Minimap** | Optional | Map menu entries, waypoint manager button, waypoint autocomplete |
+| **Engineer's Goggles** (Create) | Optional | Red warning lines above the hotbar |
+
+All gameplay logic runs on the server; the client only adds tooltips, the editor screen and the goggles overlay. Nothing breaks when the optional mods are missing — those features simply do not appear.
+
+## Building from source
+
+1. Install **JDK 21**.
+2. Put the third-party mod jars this project compiles against into `libs/` (they are **not** redistributed in this repository):
+
+   ```
+   libs/create-1.21.1-6.0.10.jar
+   libs/create-aeronautics-bundled-1.21.1-1.3.2.jar
+   libs/sable-neoforge-1.21.1-2.0.6.jar
+   libs/xaeroworldmap-neoforge-1.21.1-1.46.0.jar
+   libs/xaerominimap-neoforge-1.21.1-26.5.0.jar
+   libs/ponder-neoforge-1.0.82+mc1.21.1.jar
+   libs/flywheel-neoforge-1.21.1-1.0.6.jar
+   ```
+
+   Grab the matching versions from CurseForge / Modrinth. Anything not present is simply skipped as a compile-only dependency.
+3. Build:
+
+   ```bash
+   ./gradlew build          # Windows: gradlew.bat build
+   ```
+
+   The jar lands in `build/libs/aerolocator-<version>.jar`.
+
+While developing you can run the game straight from Gradle:
+
+```bash
+./gradlew runClient        # needs the jars from libs/ deployed to runs/client/mods
+./gradlew runClient -PskipXaero   # verify the mod still works without Xaero
+```
+
+## Project layout
+
+```
+src/main/java/com/example/aerolocator/
+  LocatorItem.java        item behaviour, tooltips, two states
+  LocatorData.java        data components (lodestone tracker + custom data)
+  Net.java                payloads: create locator, edit locator
+  compat/                 Create: Aeronautics Navigation Table bridge
+  client/                 editor screen, needle angles, Xaero integration, goggles HUD
+  mixin/                  optional Xaero injections (skipped when Xaero is absent)
+src/main/resources/       models, textures, recipes, lang, mixin configs
+docs/                     CurseForge copy, preview images, verification notes
+README.zh-CN.md           Chinese technical documentation
+```
+
+## Credits
+
+* **Create** and **Create: Aeronautics** — the Navigation Table API and the visual language this addon follows.
+* **Xaero's World Map / Minimap** — the optional map integration.
+* The two icons used in the editor are taken from Create's own GUI atlas.
+
+## License
+
+MIT — see [LICENSE](LICENSE). Third-party mods keep their own licenses; nothing from them is redistributed here.

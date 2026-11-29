@@ -1,0 +1,14 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "com.example.aerolocator.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "client": [
+    "GuiMapMixin",
+    "GuiWaypointsMixin",
+    "WaypointReaderMixin"
+  ]
+}

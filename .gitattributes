@@ -1,0 +1,11 @@
+# Normalise line endings, treat images and jars as binary
+* text=auto eol=lf
+
+*.png binary
+*.jar binary
+*.ogg binary
+
+# Keep Windows scripts CRLF so they still work
+*.bat text eol=crlf
+*.cmd text eol=crlf
+gradlew text eol=lf

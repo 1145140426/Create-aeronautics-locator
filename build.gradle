@@ -1,0 +1,125 @@
+plugins {
+    id 'java'
+    id 'idea'
+    id 'net.neoforged.gradle.userdev' version '7.0.170'
+}
+
+version = mod_version
+group = mod_group_id
+base { archivesName = mod_id }
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+// The daemon runs with a GBK default charset here; sources and resources are UTF-8 (Chinese text).
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+tasks.withType(ProcessResources).configureEach {
+    filteringCharset = 'UTF-8'
+}
+
+repositories {
+    // Local file-maven repo. maven.neoforged.net is unreachable from this network and the CJK
+    // mirrors only carry part of it (and redirect downloads to hosts that refuse connections),
+    // so the toolchain bootstrap exported the Gradle cache into ./maven-local, plus a generated
+    // net.neoforged:minecraft-dependencies POM. See README.md ("构建环境").
+    maven { url = uri('maven-local') }
+    maven { url = 'https://maven.minecraftforge.net/' }
+    maven { url = 'https://maven.aliyun.com/repository/public/' }
+    maven { url = 'https://libraries.minecraft.net/' }
+    mavenCentral()
+}
+
+dependencies {
+    implementation "net.neoforged:neoforge:${neo_version}"
+
+    // Optional companions. The user supplied these exact production jars; they are compile-time
+    // only here. In dev runs they must sit in run/mods (deployMods task below does that), and in
+    // a real pack the player installs them normally.
+    compileOnly files('libs/xaerominimap-neoforge-1.21.1-26.5.0.jar')
+    compileOnly files('libs/xaeroworldmap-neoforge-1.21.1-1.46.0.jar')
+    compileOnly files('libs/xaerolib-neoforge-1.21.1-1.7.3.jar')
+    compileOnly files('libs/create-1.21.1-6.0.10.jar')
+    compileOnly files('libs/ponder-neoforge-1.0.82+mc1.21.1.jar')
+    compileOnly files('libs/flywheel-neoforge-1.21.1-1.0.6.jar')
+    compileOnly files('libs/Registrate-MC1.21-1.3.0+67.jar')
+    compileOnly files('libs/simulated-neoforge-1.21.1-1.3.2.jar')
+}
+
+sourceSets.main.resources { srcDir 'src/generated/resources' }
+
+tasks.named('processResources', ProcessResources).configure {
+    var replaceProperties = [
+            minecraft_version      : minecraft_version,
+            minecraft_version_range: '[1.21.1,1.21.2)',
+            neo_version            : neo_version,
+            neo_version_range      : '[21.1,)',
+            loader_version_range   : '[4,)',
+            mod_id                 : mod_id,
+            mod_name               : mod_name,
+            mod_license            : mod_license,
+            mod_version            : mod_version,
+            mod_authors            : mod_authors,
+            mod_description        : mod_description,
+    ]
+    inputs.properties replaceProperties
+    filesMatching(['META-INF/neoforge.mods.toml', 'pack.mcmeta']) {
+        expand replaceProperties + [project: project]
+    }
+}
+
+// Copy the companion mods into the dev run directories so runClient / runServer see them.
+// Only the real distribution jars: the extracted/bundled inner jars are compile-only, putting
+// them in the mods folder as well would duplicate the mods FML already extracts via JarJar.
+//
+// -PskipXaero 用于验证「没装 Xaero 也能运行」：客户端 mods 里不放 Xaero。
+def skipXaero = project.hasProperty('skipXaero')
+
+tasks.register('deployMods', Copy) {
+    from('libs') {
+        include 'create-1.21.1-*.jar'
+        include 'create-aeronautics-bundled-*.jar'
+        if (!skipXaero) {
+            include 'xaeroworldmap-*.jar'
+            include 'xaerominimap-*.jar'
+        }
+        include 'sable-*.jar'
+    }
+    into layout.projectDirectory.dir('runs/client/mods')
+    // 让「不部署 Xaero」时把已存在的 Xaero jar 清掉，避免残留干扰测试
+    doFirst {
+        if (skipXaero) {
+            def modsDir = layout.projectDirectory.dir('runs/client/mods').asFile
+            if (modsDir.exists()) {
+                modsDir.listFiles()?.each { f ->
+                    if (f.name.toLowerCase().contains('xaero')) {
+                        f.delete()
+                    }
+                }
+            }
+        }
+    }
+}
+
+tasks.register('deployServerMods', Copy) {
+    from('libs') {
+        include 'create-1.21.1-*.jar'
+        include 'create-aeronautics-bundled-*.jar'
+        include 'sable-*.jar'
+    }
+    into layout.projectDirectory.dir('runs/server/mods')
+}
+
+tasks.matching { it.name in ['runClient', 'prepareRunClient'] }.configureEach {
+    dependsOn 'deployMods'
+}
+
+tasks.matching { it.name in ['runServer', 'prepareRunServer'] }.configureEach {
+    dependsOn 'deployServerMods'
+}
+
+tasks.matching {
+    it.name in ['runClient', 'prepareRunClient', 'runServer', 'prepareRunServer']
+}.configureEach {
+    dependsOn 'deployMods'
+}

@@ -1,0 +1,27 @@
+.gradle/
+build/
+.gradle-home/
+maven-local/
+runs/
+run/
+run-data/
+.idea/
+*.iml
+.vscode/
+.mcstudio/
+IDEA.md
+.tools/
+hs_err_pid*.log
+*.mdmp
+*.heapdump
+
+# Third-party mod jars are not redistributed here; drop them into libs/ before building.
+libs/*.jar
+!libs/.gitkeep
+
+# Built jars are published through GitHub Releases, not committed.
+releases/*.jar
+
+Thumbs.db
+desktop.ini
+.DS_Store

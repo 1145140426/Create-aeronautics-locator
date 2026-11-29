@@ -1,0 +1,17 @@
+pluginManagement {
+    repositories {
+        // Local file-maven repo (see README "构建环境"): maven.neoforged.net is unreachable from
+        // this network, so the toolchain bootstrap exported the Gradle cache here.
+        maven { url = uri('maven-local') }
+        maven { url = uri('../.maven-local') }
+        maven { url = 'https://bmclapi2.bangbang93.com/maven/' }
+        maven { url = 'https://maven.aliyun.com/repository/public/' }
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
+// Mod loaders register runServer/runClient late; configure-on-demand hides them.
+gradle.startParameter.configureOnDemand = false
+
+rootProject.name = 'aerolocator'
