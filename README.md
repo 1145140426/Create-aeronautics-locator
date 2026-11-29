@@ -52,6 +52,10 @@ A Create-flavoured locator compass for **Create: Aeronautics** navigation tables
 |---|---|
 | ![Map menu](docs/screenshots/02-map-menu.png) | ![Waypoint manager](docs/screenshots/03-waypoint-manager.png) |
 
+| An activated locator on a Navigation Table | Close-up |
+|---|---|
+| ![Navigation table](docs/screenshots/04-navigation-table.png) | ![Navigation table close-up](docs/screenshots/04b-navigation-table-closeup.png) |
+
 ## Compatibility
 
 | Mod | Status | Notes |
