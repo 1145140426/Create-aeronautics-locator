@@ -1,28 +1,28 @@
 package com.example.aerolocator.client;
 
+import com.example.aerolocator.Aerolocator;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 
 import javax.annotation.Nullable;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.DirectoryStream;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 /**
  * 读取 Xaero 的路径点文件，供定位器 UI 做「路径点名自动补全」。
  *
- * <p>Xaero 把路径点存在 <code>&lt;游戏目录&gt;/xaero/minimap/&lt;世界&gt;/dim%N/waypoints.txt</code>，
- * 每行格式（首行是注释）：
- * <pre>waypoint:name:initials:x:y:z:color:disabled:type:set:rotate:tp_yaw:visibility:destination</pre>
- * 目录名 dim%N 对应维度编号：0 = 主世界、-1 = 下界、1 = 末地，其它编号按原样保留。
+ * <p>实际的文件扫描逻辑在 {@link WaypointScanner}（纯文件系统、无 Minecraft 依赖，可离线测试）。
+ * 本类只负责：找到 {@code <gameDir>/xaero/minimap}、判断当前是单机还是联机（拿世界名 / 服务器地址），
+ * 再把扫描结果映射成 UI 用的 {@link Entry}。
+ *
+ * <p><b>1.0.1 修复</b>：联机时 Xaero 把路径点放在
+ * {@code xaero/minimap/mp/<服务器>/dim%N/waypoints.txt}（多世界检测开启时还多一层子世界），
+ * 旧实现只扫 minimap 的直接子目录，所以服务器里「自动匹配已有路径点」是空的。
  */
 public final class LocatorWaypoints {
 
@@ -37,33 +37,20 @@ public final class LocatorWaypoints {
     private LocatorWaypoints() {
     }
 
-    /** 扫描当前世界的所有路径点。 */
+    /** 扫描当前世界的所有路径点（单机与联机都支持）。 */
     public static List<Entry> load() {
         List<Entry> entries = new ArrayList<>();
-        Path root = findRoot();
-        if (root == null) {
+        Path base = minimapBase();
+        if (base == null) {
             return entries;
         }
-        try (DirectoryStream<Path> dims = Files.newDirectoryStream(root)) {
-            for (Path dir : dims) {
-                if (!Files.isDirectory(dir)) {
-                    continue;
-                }
-                String folder = dir.getFileName().toString();
-                Path file = dir.resolve("waypoints.txt");
-                if (!Files.isRegularFile(file)) {
-                    continue;
-                }
-                String dimension = dimensionOf(folder);
-                for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
-                    Entry entry = parseLine(dimension, line);
-                    if (entry != null) {
-                        entries.add(entry);
-                    }
-                }
+        try {
+            for (WaypointScanner.RawEntry raw : WaypointScanner.scan(base, serverHint(), levelHint())) {
+                entries.add(new Entry(raw.dimension(), raw.name(), raw.x(), raw.y(), raw.z(), raw.color()));
             }
-        } catch (IOException ignored) {
-            // 读不到就当没有路径点，UI 仍然可用
+        } catch (Throwable t) {
+            Aerolocator.LOGGER.warn("[{}] 读取 Xaero 路径点失败（自动补全将为空）：{}",
+                    Aerolocator.MOD_ID, t.toString());
         }
         return entries;
     }
@@ -88,13 +75,13 @@ public final class LocatorWaypoints {
 
     /** 按前缀过滤某维度的路径点（供补全用）。 */
     public static List<Entry> matching(List<Entry> entries, String dimensionId, String prefix) {
-        String needle = prefix.toLowerCase(Locale.ROOT);
+        String needle = prefix.toLowerCase(java.util.Locale.ROOT);
         List<Entry> result = new ArrayList<>();
         for (Entry entry : entries) {
             if (!entry.dimension().equals(dimensionId)) {
                 continue;
             }
-            if (needle.isEmpty() || entry.name().toLowerCase(Locale.ROOT).startsWith(needle)) {
+            if (needle.isEmpty() || entry.name().toLowerCase(java.util.Locale.ROOT).startsWith(needle)) {
                 result.add(entry);
             }
         }
@@ -108,9 +95,8 @@ public final class LocatorWaypoints {
     /**
      * 颜色索引 → 实际显示色。
      *
-     * <p><b>直接用 Xaero 自己的调色板</b>：{@code xaero.hud.minimap.waypoint.WaypointColor}
-     * 是一个 21 色枚举，{@code fromIndex(int)} + {@code getHex()} 就是地图上画路径点的颜色，
-     * 这样界面里的小色块与地图上的路径点颜色完全一致（之前硬编码的 16 色标准色板对不上）。
+     * <p>直接用 Xaero 自己的调色板：{@code xaero.hud.minimap.waypoint.WaypointColor}
+     * 是一个 21 色枚举，{@code fromIndex(int)} + {@code getHex()} 就是地图上画路径点的颜色。
      * 没装 Xaero 时退回一个近似色板。
      */
     public static int colorRgb(int index) {
@@ -149,44 +135,6 @@ public final class LocatorWaypoints {
     }
 
     @Nullable
-    private static Entry parseLine(String dimension, String line) {
-        if (!line.startsWith("waypoint:")) {
-            return null;
-        }
-        String[] parts = line.split(":", 8);
-        if (parts.length < 7) {
-            return null;
-        }
-        try {
-            String name = parts[1];
-            int x = Integer.parseInt(parts[3]);
-            int y = Integer.parseInt(parts[4]);
-            int z = Integer.parseInt(parts[5]);
-            int color = Integer.parseInt(parts[6]);
-            if (name.isEmpty()) {
-                return null;
-            }
-            return new Entry(dimension, name, x, y, z, color);
-        } catch (NumberFormatException ignored) {
-            return null;
-        }
-    }
-
-    /** dim%0 → minecraft:overworld，dim%-1 → the_nether，dim%1 → the_end。 */
-    private static String dimensionOf(String folder) {
-        if (!folder.startsWith("dim%")) {
-            return folder;
-        }
-        String id = folder.substring(4);
-        return switch (id) {
-            case "0" -> "minecraft:overworld";
-            case "-1" -> "minecraft:the_nether";
-            case "1" -> "minecraft:the_end";
-            default -> "dim%" + id;
-        };
-    }
-
-    @Nullable
     private static ResourceLocation toResourceLocation(String key) {
         if (key.startsWith("dim%")) {
             return null;      // 未知维度的数值编号：不下拉、不生成定位
@@ -203,36 +151,57 @@ public final class LocatorWaypoints {
         };
     }
 
-    /** 找到当前世界的路径点根目录：<gameDir>/xaero/minimap/<世界>。 */
+    // ------------------------------------------------------------------ 场景判定
+
+    /** {@code <gameDir>/xaero/minimap}；目录不存在返回 null。 */
     @Nullable
-    private static Path findRoot() {
+    private static Path minimapBase() {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null) {
             return null;
         }
-        Path base = minecraft.gameDirectory.toPath().resolve("xaero").resolve("minimap");
-        if (!Files.isDirectory(base)) {
+        try {
+            Path base = minecraft.gameDirectory.toPath().resolve("xaero").resolve("minimap");
+            return java.nio.file.Files.isDirectory(base) ? base : null;
+        } catch (Throwable t) {
             return null;
         }
-        // 取最近修改过的子目录（当前世界）
-        Path best = null;
-        long bestTime = Long.MIN_VALUE;
-        try (DirectoryStream<Path> worlds = Files.newDirectoryStream(base)) {
-            for (Path world : worlds) {
-                if (!Files.isDirectory(world)) {
-                    continue;
-                }
-                Path dim = world.resolve("dim%0");
-                Path candidate = Files.isDirectory(dim) ? dim : world;
-                long time = Files.getLastModifiedTime(candidate).toMillis();
-                if (time > bestTime) {
-                    bestTime = time;
-                    best = world;
-                }
+    }
+
+    /** 联机时返回服务器地址（Xaero 用它做 mp/ 下的目录名）。 */
+    @Nullable
+    private static String serverHint() {
+        try {
+            Minecraft minecraft = Minecraft.getInstance();
+            if (minecraft.hasSingleplayerServer()) {
+                return null;      // 单机走世界名
             }
-        } catch (IOException ignored) {
+            ServerData server = minecraft.getCurrentServer();
+            if (server == null) {
+                return null;
+            }
+            String ip = server.ip;
+            return (ip == null || ip.isBlank()) ? server.name : ip;
+        } catch (Throwable t) {
             return null;
         }
-        return best;
+    }
+
+    /** 单机时返回世界名（存档目录名）。 */
+    @Nullable
+    private static String levelHint() {
+        try {
+            Minecraft minecraft = Minecraft.getInstance();
+            if (!minecraft.hasSingleplayerServer()) {
+                return null;
+            }
+            var server = minecraft.getSingleplayerServer();
+            if (server == null) {
+                return null;
+            }
+            return server.getWorldData().getLevelName();
+        } catch (Throwable t) {
+            return null;
+        }
     }
 }

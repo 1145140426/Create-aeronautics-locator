@@ -162,6 +162,14 @@ If you would rather not run AI-authored mods, that is a perfectly reasonable cho
 * **Xaero's World Map / Minimap** — the optional map integration.
 * The two icons used in the editor are taken from Create's own GUI atlas.
 
+## Changelog
+
+### 1.0.1
+* **Fixed: waypoint autocomplete was empty on multiplayer servers.** Xaero stores server waypoints under `xaero/minimap/mp/<server>/dim%N/waypoints.txt`; the scanner only looked one level deep. It now finds singleplayer worlds, multiplayer servers and Xaero multi-world subfolders, matching the server address or world name first and falling back to the most recently used world. Verified with an offline test suite (11 assertions: singleplayer, multiplayer, multi-world, fallback, empty folder).
+
+### 1.0.0
+* Compatibility hardening — guarded Navigation Table calls, optional Xaero injections, wider dependency ranges (Create 6.0.0+, Aeronautics 1.2+, Sable 2.0.0+, Xaero's World Map 1.38+, Minimap 23.9+).
+* New `/aerolocator compat` command.
 ## License
 
 MIT — see [LICENSE](LICENSE). Third-party mods keep their own licenses; nothing from them is redistributed here.

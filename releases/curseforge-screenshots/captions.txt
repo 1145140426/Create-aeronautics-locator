@@ -1,0 +1,5 @@
+1-navigation-table-closeup.png  →  An activated locator sits on a Create: Aeronautics Navigation Table and steers it
+2-editor.png                    →  Right-click editor: name, coordinates and dimension picker
+3-map-menu-get-locator.png      →  Get Locator straight from the Xaero world map context menu
+4-waypoint-manager.png          →  Get Locator button in the Xaero waypoint manager
+5-navigation-table-wide.png     →  Ready to fly: a bound locator on the Navigation Table

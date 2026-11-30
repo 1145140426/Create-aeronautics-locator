@@ -110,6 +110,9 @@ MIT. Third-party mods keep their own licenses; nothing from them is redistribute
 
 ## Changelog
 
+### 1.0.1
+* Fixed waypoint autocomplete being empty on multiplayer servers — Xaero keeps server waypoints in `xaero/minimap/mp/<server>/dim%N/`, which the scanner now finds (also covers Xaero multi-world subfolders, with a newest-world fallback).
+
 ### 1.0.0
 * **Compatibility hardening** — the mod now tolerates older and newer versions of Create, Create: Aeronautics, Sable and Xaero's World Map / Minimap instead of failing on a mismatch:
   * every Navigation Table call is guarded — an API change degrades to "no target" rather than a crash;
