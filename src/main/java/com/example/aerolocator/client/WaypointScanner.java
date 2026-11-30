@@ -52,30 +52,45 @@ public final class WaypointScanner {
         return List.of();
     }
 
-    /** 按优先级列出可能的世界目录。 */
+    /**
+     * 按优先级列出可能的世界目录：
+     * <ol>
+     *   <li>{@code mp/<服务器>}（Xaero 新版布局）及其子世界；</li>
+     *   <li>{@code Multiplayer_<服务器>}（旧版布局，直接躺在 minimap 下）及其子世界；</li>
+     *   <li>单机存档目录 {@code <世界名>}；</li>
+     *   <li>兜底：{@code mp/} 下所有目录、minimap 下所有目录，按修改时间倒序。</li>
+     * </ol>
+     */
     public static List<Path> candidateRoots(Path base, String serverHint, String levelHint) {
         List<Path> roots = new ArrayList<>();
+        String needle = sanitize(serverHint == null ? "" : serverHint);
 
+        // 1) mp/<服务器>
         Path mp = base.resolve("mp");
-        if (Files.isDirectory(mp)) {
-            List<Path> servers = listDirs(mp);
-            // 1) 服务器目录名与地址匹配（Xaero 会把非法字符换成 _）
-            if (serverHint != null && !serverHint.isBlank()) {
-                String needle = sanitize(serverHint);
-                for (Path server : servers) {
-                    String name = sanitize(server.getFileName().toString());
-                    if (name.equals(needle) || name.startsWith(needle) || needle.startsWith(name)) {
-                        roots.add(server);
-                        // 多世界检测：服务器下面还有子世界
-                        for (Path sub : listDirs(server)) {
-                            roots.add(sub);
-                        }
-                    }
+        if (Files.isDirectory(mp) && !needle.isEmpty()) {
+            for (Path server : listDirs(mp)) {
+                if (matchesServer(server.getFileName().toString(), needle)) {
+                    roots.add(server);
+                    roots.addAll(listDirs(server));
                 }
             }
         }
 
-        // 2) 单机世界名（必须排在 mp 兜底之前，否则单机存档会被服务器目录抢走）
+        // 2) Multiplayer_<服务器>（旧式，直接位于 minimap 下）
+        if (!needle.isEmpty()) {
+            for (Path dir : listDirs(base)) {
+                String name = dir.getFileName().toString();
+                if ("mp".equals(name)) {
+                    continue;
+                }
+                if (matchesServer(name, needle)) {
+                    roots.add(dir);
+                    roots.addAll(listDirs(dir));
+                }
+            }
+        }
+
+        // 3) 单机存档
         if (levelHint != null && !levelHint.isBlank()) {
             Path named = base.resolve(levelHint);
             if (Files.isDirectory(named)) {
@@ -84,28 +99,24 @@ public final class WaypointScanner {
             }
         }
 
-        // 3) 兜底：mp 下所有服务器目录 + 它们的子世界，按修改时间倒序
+        // 4) 兜底：mp 下所有服务器目录 + minimap 下所有目录，按修改时间倒序
+        List<Path> byTime = new ArrayList<>();
         if (Files.isDirectory(mp)) {
-            List<Path> byTime = new ArrayList<>();
             for (Path server : listDirs(mp)) {
                 byTime.add(server);
                 byTime.addAll(listDirs(server));
             }
-            byTime.sort(Comparator.comparingLong(WaypointScanner::lastModified).reversed());
-            roots.addAll(byTime);
         }
-
-        // 4) 最后兜底：minimap 的直接子目录（单机旧结构），以及任何含 dim% 的目录
-        List<Path> direct = listDirs(base);
-        direct.sort(Comparator.comparingLong(WaypointScanner::lastModified).reversed());
-        for (Path dir : direct) {
+        for (Path dir : listDirs(base)) {
             if (!"mp".equals(dir.getFileName().toString())) {
-                roots.add(dir);
-                roots.addAll(listDirs(dir));
+                byTime.add(dir);
+                byTime.addAll(listDirs(dir));
             }
         }
+        byTime.sort(Comparator.comparingLong(WaypointScanner::lastModified).reversed());
+        roots.addAll(byTime);
 
-        // 去重并保持顺序
+        // 去重 + 只保留真的像世界目录的
         List<Path> unique = new ArrayList<>();
         for (Path p : roots) {
             if (p != null && !unique.contains(p) && looksLikeWorldRoot(p)) {
@@ -115,6 +126,17 @@ public final class WaypointScanner {
         return unique;
     }
 
+    /** 目录名是否对应这个服务器地址（兼容旧式 {@code Multiplayer_} 前缀与非法字符替换）。 */
+    private static boolean matchesServer(String dirName, String needle) {
+        String name = sanitize(dirName);
+        if (name.startsWith("multiplayer_")) {
+            name = name.substring("multiplayer_".length());
+        }
+        if (needle.isEmpty()) {
+            return false;
+        }
+        return name.equals(needle) || name.startsWith(needle) || needle.startsWith(name);
+    }
     /** 读取一个世界目录下所有 dim%&#42;/waypoints.txt。 */
     public static List<RawEntry> readWorld(Path worldRoot) {
         List<RawEntry> entries = new ArrayList<>();
@@ -126,20 +148,23 @@ public final class WaypointScanner {
             if (!folder.startsWith("dim%")) {
                 continue;
             }
-            Path file = dimDir.resolve("waypoints.txt");
-            if (!Files.isRegularFile(file)) {
-                continue;
-            }
             String dimension = dimensionOf(folder);
-            try {
-                for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
-                    RawEntry entry = parseLine(dimension, line);
-                    if (entry != null) {
-                        entries.add(entry);
+            // 1.0.2：不同 Xaero 版本的路径点文件名不同
+            //   waypoints.txt                       ← 关闭多世界检测时
+            //   mw$<worldId>_<subId>.txt            ← 开启多世界检测时（本机实测就是这种）
+            // 因此读取该维度目录下所有 .txt，并用 (名字+坐标) 去重。
+            List<Path> files = listTxt(dimDir);
+            for (Path file : files) {
+                try {
+                    for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+                        RawEntry entry = parseLine(dimension, line);
+                        if (entry != null && !containsEntry(entries, entry)) {
+                            entries.add(entry);
+                        }
                     }
+                } catch (IOException ignored) {
+                    // 单个文件读失败不影响其它文件
                 }
-            } catch (IOException ignored) {
-                // 单个维度读失败不影响其它维度
             }
         }
         return entries;
@@ -165,8 +190,7 @@ public final class WaypointScanner {
             return false;
         }
         for (Path child : listDirs(dir)) {
-            if (child.getFileName().toString().startsWith("dim%")
-                    && Files.isRegularFile(child.resolve("waypoints.txt"))) {
+            if (child.getFileName().toString().startsWith("dim%") && !listTxt(child).isEmpty()) {
                 return true;
             }
         }
@@ -196,6 +220,35 @@ public final class WaypointScanner {
     }
 
     // ------------------------------------------------------------------ 工具
+
+    /** 列出一个维度目录下的所有 .txt 路径点文件（不同 Xaero 版本命名不同）。 */
+    private static List<Path> listTxt(Path dir) {
+        List<Path> files = new ArrayList<>();
+        if (dir == null || !Files.isDirectory(dir)) {
+            return files;
+        }
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir)) {
+            for (Path p : stream) {
+                String name = p.getFileName().toString().toLowerCase(Locale.ROOT);
+                if (Files.isRegularFile(p) && name.endsWith(".txt") && !name.equals("config.txt")) {
+                    files.add(p);
+                }
+            }
+        } catch (IOException ignored) {
+            // 读不到就当没有
+        }
+        return files;
+    }
+
+    private static boolean containsEntry(List<RawEntry> entries, RawEntry candidate) {
+        for (RawEntry e : entries) {
+            if (e.name().equals(candidate.name()) && e.x() == candidate.x()
+                    && e.z() == candidate.z() && e.dimension().equals(candidate.dimension())) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     private static List<Path> listDirs(Path dir) {
         List<Path> dirs = new ArrayList<>();

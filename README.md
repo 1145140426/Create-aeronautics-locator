@@ -164,6 +164,9 @@ If you would rather not run AI-authored mods, that is a perfectly reasonable cho
 
 ## Changelog
 
+### 1.0.2
+* **Waypoint autocomplete now reads every Xaero waypoint file layout**: some Xaero versions store waypoints as `dim%0/mw$<worldId>_<subId>.txt` (multi-world detection) instead of `dim%0/waypoints.txt`, and older ones keep server worlds in `xaero/minimap/Multiplayer_<server>/` instead of `mp/<server>/`. Both are handled now, so the waypoint list and the dimension picker are populated again on servers using those layouts.
+
 ### 1.0.1
 * **Fixed: waypoint autocomplete was empty on multiplayer servers.** Xaero stores server waypoints under `xaero/minimap/mp/<server>/dim%N/waypoints.txt`; the scanner only looked one level deep. It now finds singleplayer worlds, multiplayer servers and Xaero multi-world subfolders, matching the server address or world name first and falling back to the most recently used world. Verified with an offline test suite (11 assertions: singleplayer, multiplayer, multi-world, fallback, empty folder).
 
