@@ -29,8 +29,17 @@ import java.util.Optional;
  */
 public class LocatorAngle implements ClampedItemPropertyFunction {
 
-    /** 指针朝上的那一帧（32 帧制下 0.5 落在第 16 帧）。 */
-    private static final float NEEDLE_UP = 0.5F;
+    /**
+     * 导航台上使用的基准角度。
+     *
+     * <p>模型映射是 {@code 帧号 = (16 + 角度×32) % 32}，所以：
+     * <ul>
+     *   <li>{@code 0.0} → {@code locator_active_16}（贴图指针朝上）</li>
+     *   <li>{@code 0.5} → {@code locator_active_00}（贴图指针朝下）← 1.1.0 误用了这个，导致反向 180°</li>
+     * </ul>
+     * 1.1.1 起改用 0.0，让贴图指针朝上，再由导航台把它转到目标方位。
+     */
+    private static final float NEEDLE_BASE = 0.0F;
 
     /** 原版指南针的角度计算器，目标位置来自我们物品上的 lodestone_tracker。 */
     private final CompassItemPropertyFunction vanilla =
@@ -52,8 +61,8 @@ public class LocatorAngle implements ClampedItemPropertyFunction {
 
         Entity resolved = entity != null ? entity : stack.getEntityRepresentation();
         if (resolved == null) {
-            // 方块实体（导航台）：指针在贴图里朝上，朝向交给导航台旋转整个物品
-            return NEEDLE_UP;
+            // 方块实体（导航台）：贴图指针朝上（0.0 → active_16），朝向交给导航台旋转整个物品
+            return NEEDLE_BASE;
         }
         return this.vanilla.unclampedCall(stack, level, entity, seed);
     }

@@ -110,6 +110,9 @@ MIT. Third-party mods keep their own licenses; nothing from them is redistribute
 
 ## Changelog
 
+### 1.1.1
+* Fixed the needle pointing 180° the wrong way on Navigation Tables (angle 0.5 selected the needle-down frame; now uses the needle-up frame, 0.0).
+
 ### 1.1.0
 * Fixed the needle pointing the wrong way once a Navigation Table was rotated on a moving ship: the locator now uses Simulated's `rotate_with_nav_arrow` item tag and is turned by the table itself, so the bearing stays correct in the table's own frame.
 
