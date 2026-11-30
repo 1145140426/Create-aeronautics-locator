@@ -164,6 +164,9 @@ If you would rather not run AI-authored mods, that is a perfectly reasonable cho
 
 ## Changelog
 
+### 1.1.0
+* **The needle now points correctly on Navigation Tables attached to moving ships.** The locator is registered in Simulated's item tag `simulated:rotate_with_nav_arrow`, so the Navigation Table itself rotates the item like a dial needle; the texture needle is drawn pointing up and the table aims it at the target in its own local frame. This replaces the previous world-axis fallback (and its east/west mirror workaround), so rotating or moving the table no longer breaks the bearing.
+
 ### 1.0.2
 * **Waypoint autocomplete now reads every Xaero waypoint file layout**: some Xaero versions store waypoints as `dim%0/mw$<worldId>_<subId>.txt` (multi-world detection) instead of `dim%0/waypoints.txt`, and older ones keep server worlds in `xaero/minimap/Multiplayer_<server>/` instead of `mp/<server>/`. Both are handled now, so the waypoint list and the dimension picker are populated again on servers using those layouts.
 

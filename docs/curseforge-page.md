@@ -110,6 +110,9 @@ MIT. Third-party mods keep their own licenses; nothing from them is redistribute
 
 ## Changelog
 
+### 1.1.0
+* Fixed the needle pointing the wrong way once a Navigation Table was rotated on a moving ship: the locator now uses Simulated's `rotate_with_nav_arrow` item tag and is turned by the table itself, so the bearing stays correct in the table's own frame.
+
 ### 1.0.2
 * Waypoint autocomplete now understands every Xaero layout: `dim%0/waypoints.txt`, the multi-world files `dim%0/mw$<worldId>_<subId>.txt`, and both server folder schemes (`mp/<server>/` and the older `xaero/minimap/Multiplayer_<server>/`). Verified against the real layout found on a live server.
 
