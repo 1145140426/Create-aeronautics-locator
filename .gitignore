@@ -21,6 +21,7 @@ libs/*.jar
 
 # Built jars are published through GitHub Releases, not committed.
 releases/*.jar
+releases/**/*.jar
 
 Thumbs.db
 desktop.ini
